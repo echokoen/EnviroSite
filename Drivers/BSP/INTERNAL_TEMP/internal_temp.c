@@ -1,0 +1,56 @@
+#include "drv_usart.h"
+#include "delay.h"
+
+#include "./BSP/INTERNAL_TEMP/internal_temp.h"
+#include "adc_hal.h"
+
+
+//获得ADC值
+//ch: 通道值 0~16，取值范围为：ADC_CHANNEL_0~ADC_CHANNEL_16
+//返回值:转换结果
+u16 Get_Adc(u32 ch)   
+{
+    ADC_ChannelConfTypeDef ADC1_ChanConf;
+    
+    ADC1_ChanConf.Channel=ch;                                   //通道
+    ADC1_ChanConf.Rank=1;                                       //1个序列
+    ADC1_ChanConf.SamplingTime=ADC_SAMPLETIME_480CYCLES;        //采样时间
+    ADC1_ChanConf.Offset=0;                 
+    HAL_ADC_ConfigChannel(&ADC1_Handler,&ADC1_ChanConf);        //通道配置
+	
+    HAL_ADC_Start(&ADC1_Handler);                               //开启ADC
+	
+    HAL_ADC_PollForConversion(&ADC1_Handler,10);                //轮询转换
+   
+	return (u16)HAL_ADC_GetValue(&ADC1_Handler);	            //返回最近一次ADC1规则组的转换结果
+}
+
+//获取指定通道的转换值，取times次,然后平均 
+//times:获取次数
+//返回值:通道ch的times次转换结果平均值
+u16 Get_Adc_Average(u32 ch,u8 times)
+{
+	u32 temp_val=0;
+	u8 t;
+	for(t=0;t<times;t++)
+	{
+		temp_val+=Get_Adc(ch);
+		delay_ms(5);
+	}
+	return temp_val/times;
+} 
+
+//得到温度值
+//返回值:温度值(扩大了100倍,单位:℃.)
+short Get_Temprate(void)
+{
+	u32 adcx;
+	short result;
+ 	double temperate;
+	adcx=Get_Adc_Average(ADC_CHANNEL_TEMPSENSOR,10);//读取内部温度传感器通道,10次取平均
+	temperate=(float)adcx*(3.3/4096);		//电压值
+	temperate=(temperate-0.76)/0.0025 + 25; //转换为温度值 
+	result=temperate*=100;					//扩大100倍.
+	return result;
+}
+
